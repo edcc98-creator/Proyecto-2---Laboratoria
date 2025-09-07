@@ -1,0 +1,457 @@
+CONSULTAS GUARDADAS
+1- valores_nulos
+
+SELECT
+COUNT(*)
+FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica`
+WHERE key IS NULL;
+
+SELECT
+COUNT(*)
+FROM `proyecto-2-edcc.spotify_2023.plataformas_competencia`
+WHERE in_shazam_charts IS NULL
+
+2-duplicados_spotify
+SELECT
+track_name,
+artist_s__name,
+COUNT(*) AS cantidad
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`
+GROUP BY track_name,artist_s__name
+HAVING COUNT(*)>1;
+
+---Que me dé los duplicados pero con el resto de la información para saber si realmente sí son duplicados
+WITH duplicados AS (
+  SELECT 
+    track_name, 
+    artist_s__name
+  FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`
+  GROUP BY track_name, artist_s__name
+  HAVING COUNT(*) > 1
+)
+SELECT `proyecto-2-edcc.spotify_2023.canciones_spotify`.*
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`
+JOIN duplicados
+  ON `proyecto-2-edcc.spotify_2023.canciones_spotify`.track_name = duplicados.track_name
+  AND `proyecto-2-edcc.spotify_2023.canciones_spotify`.artist_s__name = duplicados.artist_s__name
+ORDER BY track_name, artist_s__name;
+
+2-duplicados_trackid
+SELECT
+track_id,
+COUNT(*)AS cantidad
+ FROM `proyecto-2-edcc.spotify_2023.plataformas_competencia` 
+ GROUP BY track_id
+ HAVING COUNT(*)>1;
+
+SELECT 
+track_id,
+COUNT(*) AS cantidad
+ FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica` 
+ GROUP BY track_id
+ HAVING COUNT(*)>1;
+
+3-identificar_valores_numericos
+SELECT
+MAX (track_id),
+MIN (track_id),
+FROM `proyecto-2-edcc.spotify_2023.plataformas_competencia`;
+
+SELECT 
+MAX (track_id),
+MIN (track_id),
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+SELECT 
+MAX (streams),
+MIN (streams),
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+SELECT
+MAX (track_id),
+MIN (track_id),
+FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica`;
+
+--revisión fechas (saber cuál es la fecha más lejana)
+SELECT 
+track_id,
+track_name,
+artist_s__name,
+released_year
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+3-identificar_variables_categoricas
+SELECT
+  track_name,
+  REGEXP_REPLACE(track_name, r'[^a-zA-Z0-9 ]', '') AS track_name_limpio,
+  artist_s__name,
+  REGEXP_REPLACE(artist_s__name, r'[^a-zA-Z0-9 ]', '') AS artist_name_limpio
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`
+ORDER BY track_name_limpio, artist_name_limpio;
+
+--con minusculas
+SELECT
+  track_name,
+  LOWER(REGEXP_REPLACE(track_name, r'[^a-zA-Z0-9 ]', '')) AS track_name_limpio,
+  artist_s__name,
+  LOWER(REGEXP_REPLACE(artist_s__name, r'[^a-zA-Z0-9 ]', '')) AS artists_name_limpio
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+--cambiar a minuscula
+SELECT 
+  mode,
+  LOWER(REGEXP_REPLACE(mode,r'[^a-zA-Z0-9 ]', '')) AS mode_limpio,
+ FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica`
+ ORDER BY mode_limpio;
+
+4-cast_streams
+SELECT
+streams
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify` 
+WHERE SAFE_CAST(streams AS INT64) IS NULL
+
+SELECT 
+  streams AS streams,
+  CAST(streams AS INT64) AS streams_limpio
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`
+WHERE SAFE_CAST(streams AS INT64) IS NOT NULL;
+
+4-cast_trackid
+--identificar track_id en dos tablas
+SELECT
+track_id
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`
+WHERE SAFE_CAST(track_id AS INT64) IS NULL;
+
+SELECT 
+track_id
+FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica` 
+WHERE SAFE_CAST(track_id AS INT64) IS NULL;
+
+
+--cambiar track_id en las tres tablas
+SELECT
+ track_id,
+ SAFE_CAST (track_id AS INT64) AS track_id_cast,
+ CASE
+ WHEN SAFE_CAST(track_id AS INT64) IS NULL THEN 9000000
+ ELSE CAST (track_id AS INT64)
+END AS track_id_limpio
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+SELECT
+ track_id,
+ SAFE_CAST (track_id AS INT64) AS track_id_cast,
+ CASE
+ WHEN SAFE_CAST(track_id AS INT64) IS NULL THEN 9000000
+ ELSE CAST (track_id AS INT64)
+END AS track_id_limpio
+FROM `proyecto-2-edcc.spotify_2023.plataformas_competencia`;
+
+SELECT
+ track_id,
+ SAFE_CAST (track_id AS INT64) AS track_id_cast,
+ CASE
+ WHEN SAFE_CAST(track_id AS INT64) IS NULL THEN 9000000
+ ELSE CAST (track_id AS INT64)
+END AS track_id_limpio
+FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica`;
+
+5-nuevas_variables
+--concatenar fecha de lanzamiento
+SELECT
+  CONCAT(
+    CAST(released_year AS STRING), '-', 
+    LPAD(CAST(released_month AS STRING), 2, '0'), '-', 
+    LPAD(CAST(released_day AS STRING), 2, '0')
+  ) AS released_date
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+---sumar cantidad de veces que está una canción en playlists de diferentes plataformas
+SELECT
+  t1.track_id,
+  t1.in_spotify_playlists,
+  t2.in_apple_playlists,
+  t2.in_deezer_playlists,
+  (t1.in_spotify_playlists + t2.in_apple_playlists + t2.in_deezer_playlists) AS suma_playlists
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify` t1
+JOIN `proyecto-2-edcc.spotify_2023.plataformas_competencia` t2
+  ON t1.track_id = t2.track_id;
+
+6-suma_playlists
+---sumar la cantidad de veces que salen en playlists de diferentes plataformas para convertirla en tabla y unirlo
+CREATE TABLE proyecto-2-edcc.spotify_2023.suma_playlists AS
+SELECT
+  t1.track_id,
+  (t1.in_spotify_playlists + t2.in_apple_playlists + t2.in_deezer_playlists) AS suma_playlists
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify_clean` t1
+JOIN `proyecto-2-edcc.spotify_2023.plataformas_competencia_clean` t2
+  ON t1.track_id = t2.track_id;
+
+6-tabla_canciones_spotify
+SELECT
+  -- track_id: corregir valor atípico '0:00' → 9000000 y convertir a INT
+  CASE
+    WHEN track_id = '0:00' THEN 9000000
+    ELSE SAFE_CAST(track_id AS INT64)
+  END AS track_id,
+  
+  -- track_name: corregir valores atípicos 
+  Lower(
+    REGEXP_REPLACE(
+      CASE
+       WHEN track_id = '5865058' THEN 'Shinunoga E-Wa'
+        WHEN track_id = '6720570' THEN 'アイドル'
+        ELSE track_name
+    END, r'[^\p{L}0-9 ]', '')) AS track_name_clean,
+
+  --track_artist_s: corregir valores atípicos
+    LOWER(
+      REGEXP_REPLACE(artist_s__name, r'[^\p{L}0-9, ]', '')) AS artist_name_clean,
+
+  --artist_count (sin cambios)
+  artist_count,
+
+ -- released_date: concatenar año/mes/día corregidos
+  SAFE.DATE(
+    CASE
+      WHEN track_id = '2475712' THEN 2021
+      WHEN track_id = '8502696' THEN 2013
+      WHEN track_id = '7807270' THEN 2022
+      WHEN track_id = '2102834' THEN 2022
+      WHEN track_id = '6161550' THEN 2023
+      WHEN track_id = '4527090' THEN 2000
+      WHEN track_id = '4117642' THEN 2023
+      ELSE released_year
+    END,
+    released_month,
+    released_day
+  ) AS released_date,
+
+ --in_spotify_playlists (sin cambios)
+  in_spotify_playlists,
+
+  --in_spotify_charts (sin cambios)
+  in_spotify_charts,
+
+  --streams: corregir un valor a nulo
+  CASE
+    WHEN track_id = '4061483' THEN NULL
+    ELSE CAST(streams AS INT64)
+  END AS streams
+
+FROM `proyecto-2-edcc.spotify_2023.canciones_spotify`;
+
+6-tabla_informacion_tecnia
+SELECT
+  -- track_id: corregir valor atípico '0:00' → 9000000 y convertir a INT
+  CASE
+    WHEN track_id = '0:00' THEN 9000000
+    ELSE SAFE_CAST(track_id AS INT64)
+  END AS track_id,
+
+    --bpm (sin cambios)
+    bpm,
+  --key: corregir un valor nulo a s/i
+  CASE
+    WHEN `key` IS NULL THEN 's/i'
+    ELSE CAST(`key` AS STRING)
+      END AS `key_clean`,
+
+  --mode: minusculas
+    LOWER(REGEXP_REPLACE(mode,r'[^a-zA-Z0-9 ]', '')) AS mode_limpio,
+  
+  --danceability_% (sin cambios)
+  `danceability_%`,
+  --valence_% (sin cambios)
+  `valence_%`,
+  --energy_% (sin cambios)
+  `energy_%`,
+  --acousticness_% (sin cambios)
+  `acousticness_%`,
+  --instrumentalness_% (sin cambios)
+  `instrumentalness_%`,
+  --liveness_% (sin cambios)
+  `liveness_%`,
+  --speechiness_% (sin cambios)
+  `speechiness_%`,
+
+ FROM `proyecto-2-edcc.spotify_2023.informacion_tecnica`;
+
+6-tabla_plataformas_competencia
+SELECT  
+
+-- track_id: corregir valor atípico '0:00' → 9000000 y convertir a INT
+  CASE
+    WHEN track_id = '0:00' THEN 9000000
+    ELSE SAFE_CAST(track_id AS INT64)
+  END AS track_id,
+
+  --in_apple_playlists (sin cambios)
+  in_apple_playlists,
+  --in_apple_charts (sin cambios)
+  in_apple_charts,
+  --in_apple_charts (sin cambios)
+  in_deezer_playlists,
+  --in_deezer_charts (sin cambios)
+  in_deezer_charts,
+
+  --shazam_charts: corregir valores nulos, se pasan a 0 porque si se deja un "s/i" se detecta como variable no númerica
+  CASE
+    WHEN in_shazam_charts IS NULL THEN 0
+    ELSE CAST(in_shazam_charts AS INT64)
+  END AS in_shazam_charts
+
+FROM `proyecto-2-edcc.spotify_2023.plataformas_competencia`
+
+6-vista_tablas
+--Crear vista canciones spotify
+CREATE VIEW proyecto-2-edcc.spotify_2023.vista_canciones_spotify AS
+SELECT track_id, track_name_clean, artist_name_clean, artist_count, released_date, in_spotify_playlists, in_spotify_charts, streams
+FROM
+proyecto-2-edcc.spotify_2023.canciones_spotify_clean;
+
+--Crear vista plataformas competencia
+CREATE VIEW proyecto-2-edcc.spotify_2023.vista_plataformas_competencia AS
+SELECT track_id, in_apple_playlists, in_apple_charts, in_deezer_playlists, in_deezer_charts, in_shazam_charts
+FROM 
+proyecto-2-edcc.spotify_2023.plataformas_competencia_clean;
+
+--Crear vista información técnica
+CREATE VIEW proyecto-2-edcc.spotify_2023.vista_informacion_tecnica AS
+SELECT track_id,bpm,key_clean,mode_limpio,`danceability_%`,`valence_%`,`energy_%`,`acousticness_%`,`instrumentalness_%`,`liveness_%`,`speechiness_%`
+FROM
+proyecto-2-edcc.spotify_2023.informacion_tecnica_clean;
+
+7-unir_tabla
+CREATE TABLE proyecto-2-edcc.spotify_2023.tabla_unida AS
+SELECT
+t1.*,
+t2.* EXCEPT (track_id),
+t3.* EXCEPT (track_id),
+t4.* EXCEPT (track_id)
+FROM proyecto-2-edcc.spotify_2023.canciones_spotify_clean t1
+LEFT JOIN proyecto-2-edcc.spotify_2023.plataformas_competencia_clean t2 ON t1.track_id = t2.track_id
+LEFT JOIN proyecto-2-edcc.spotify_2023.suma_playlists t3 ON t1.track_id = t3.track_id
+LEFT JOIN proyecto-2-edcc.spotify_2023.informacion_tecnica_clean t4 ON t1.track_id = t4.track_id;
+
+8-total_canciones_artistas
+WITH canciones_solistas AS (
+SELECT
+    artist_name_clean,
+    COUNT(DISTINCT track_id) AS total_canciones
+  FROM proyecto-2-edcc.spotify_2023.tabla_unida
+  WHERE artist_count = 1  -- solo artistas solistas
+  GROUP BY artist_name_clean)
+SELECT *
+FROM canciones_solistas
+ORDER BY total_canciones DESC;
+
+9-streams_mmm
+CREATE VIEW `proyecto-2-edcc.spotify_2023.streams_mmmm` AS
+--Contar todos y agarrar el que salga más veces
+WITH moda AS (
+  SELECT streams
+  FROM `proyecto-2-edcc.spotify_2023.tabla_unida`
+  GROUP BY streams
+  ORDER BY COUNT(*) DESC, streams
+  LIMIT 1
+)
+SELECT
+  -- Media
+  AVG(streams) AS media,
+
+  -- Mediana con PERCENTILE_CONT
+  APPROX_QUANTILES(streams, 2) [OFFSET(1)] AS mediana,
+
+  -- Moda
+  (SELECT streams FROM moda) AS moda
+FROM `proyecto-2-edcc.spotify_2023.tabla_unida`;
+
+10-corr
+SELECT 
+CORR(bpm,streams)
+ FROM `proyecto-2-edcc.spotify_2023.correlacion` 
+
+SELECT 
+  CORR(acousticness,streams)
+FROM `proyecto-2-edcc.spotify_2023.correlacion`;
+
+SELECT 
+  CORR(energy,streams)
+FROM `proyecto-2-edcc.spotify_2023.correlacion`;
+
+SELECT 
+  CORR(instrumentalness,streams)
+FROM `proyecto-2-edcc.spotify_2023.correlacion`;
+
+SELECT 
+  CORR(liveness,streams)
+FROM `proyecto-2-edcc.spotify_2023.correlacion`;
+
+SELECT 
+CORR(in_spotify_playlists,streams),
+ FROM `proyecto-2-edcc.spotify_2023.tabla_unida`;
+
+
+SELECT 
+CORR(suma_playlists,streams),
+ FROM `proyecto-2-edcc.spotify_2023.tabla_unida`;
+
+SELECT 
+CORR(in_spotify_playlists,in_deezer_playlists),
+ FROM `proyecto-2-edcc.spotify_2023.tabla_unida`;
+
+
+SELECT 
+CORR(in_spotify_charts,in_deezer_charts),
+ FROM `proyecto-2-edcc.spotify_2023.tabla_unida`;
+
+SELECT
+  CORR(streams,`danceability_%`) AS correlation_value
+ FROM `proyecto-2-edcc.spotify_2023.tabla_unida`;
+
+VIEWS
+VIEW CORRELACION
+SELECT 
+  track_id,
+  track_name_clean,
+  artist_name_clean,
+  artist_count,
+  released_date,
+  in_spotify_playlists,
+  in_spotify_charts,
+  streams,
+  in_apple_playlists,
+  in_deezer_playlists,
+  in_deezer_charts,
+  in_shazam_charts,
+  suma_playlists,
+  bpm,
+  key_clean,
+  mode_limpio,
+  `danceability_%` AS danceability,
+  `valence_%` AS valence,
+  `energy_%` AS energy,
+  `acousticness_%` AS acousticness,
+  `instrumentalness_%` AS instrumentalness,
+  `liveness_%` AS liveness,
+  `speechiness_%` AS speechiness
+
+ FROM `proyecto-2-edcc.spotify_2023.tabla_unida`
+
+VIEW CANCIONES
+SELECT track_id, track_name_clean, artist_name_clean, artist_count, released_date, in_spotify_playlists, in_spotify_charts, streams
+FROM
+proyecto-2-edcc.spotify_2023.canciones_spotify_clean
+
+VIEW INFORMACION TECNICA
+SELECT track_id,bpm,key_clean,mode_limpio,`danceability_%`,`valence_%`,`energy_%`,`acousticness_%`,`instrumentalness_%`,`liveness_%`,`speechiness_%`
+FROM
+proyecto-2-edcc.spotify_2023.informacion_tecnica_clean
+
+VIEW PLATAFORMA
+SELECT track_id, in_apple_playlists, in_apple_charts, in_deezer_playlists, in_deezer_charts, in_shazam_charts
+FROM 
+proyecto-2-edcc.spotify_2023.plataformas_competencia_clean
+
